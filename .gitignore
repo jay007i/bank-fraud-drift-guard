@@ -1,0 +1,17 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.env
+
+# Data is tracked by DVC, not Git
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# MLflow local artifacts
+mlruns/
+mlflow.db
+mlartifacts/
+
+# Reports and local outputs
+reports/drift/*.html
+*.log
