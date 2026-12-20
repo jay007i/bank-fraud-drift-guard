@@ -1,20 +1,30 @@
-.PHONY: setup data train serve drift test
+ifeq ($(OS),Windows_NT)
+    PYTHON = .venv\Scripts\python.exe
+else
+    PYTHON = .venv/bin/python
+endif
+
+.PHONY: setup data train serve drift test stage1
 
 setup:
-	python -m venv .venv
-	. .venv/bin/activate && pip install -r requirements.txt
+	$(PYTHON) -m venv .venv
+	$(PYTHON) -m pip install --upgrade pip
+	$(PYTHON) -m pip install -r requirements.txt
 
 data:
-	dvc pull
+	$(PYTHON) -m dvc pull
 
 train:
-	. .venv/bin/activate && python -m src.train.train_champion
+	$(PYTHON) -m src.train.train_champion
 
 serve:
-	. .venv/bin/activate && uvicorn src.serve.app:app --reload --port 8000
+	$(PYTHON) -m uvicorn src.serve.app:app --reload --port 8000
 
 drift:
-	. .venv/bin/activate && python -m src.monitor.drift_report
+	$(PYTHON) -m src.monitor.drift_report
 
 test:
-	. .venv/bin/activate && pytest -q
+	$(PYTHON) -m pytest -q
+
+stage1:
+	$(PYTHON) -m src.data.prepare

@@ -1,0 +1,70 @@
+{
+  "raw_profile": {
+    "rows": 1000000,
+    "cols": 32,
+    "fraud_count": 11029,
+    "fraud_rate": 0.011029,
+    "month_counts": {
+      "0": 132440,
+      "1": 127620,
+      "2": 136979,
+      "3": 150936,
+      "4": 127691,
+      "5": 119323,
+      "6": 108168,
+      "7": 96843
+    },
+    "month_fraud_rate": {
+      "0": 0.011325883418906675,
+      "1": 0.009387243378780755,
+      "2": 0.008745866154666044,
+      "3": 0.009222451900143107,
+      "4": 0.011371200789405674,
+      "5": 0.01182504630289215,
+      "6": 0.013405073589231566,
+      "7": 0.014745515938167962
+    },
+    "missing_sentinel_counts": {
+      "prev_address_months_count": 712920,
+      "current_address_months_count": 4254,
+      "credit_risk_score": 488,
+      "bank_months_count": 253635,
+      "session_length_in_minutes": 2015,
+      "device_distinct_emails_8w": 359
+    },
+    "empty_string_counts": {}
+  },
+  "splits": {
+    "train": {
+      "rows": 675666,
+      "fraud_rate": 0.009975342846909568,
+      "months": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "val": {
+      "rows": 227491,
+      "fraud_rate": 0.012576321700638706,
+      "months": [
+        5,
+        6
+      ]
+    },
+    "test": {
+      "rows": 96843,
+      "fraud_rate": 0.014745515938167962,
+      "months": [
+        7
+      ]
+    }
+  },
+  "paths": {
+    "train": "C:\\Users\\jayku\\OneDrive\\Desktop\\bank-fraud-drift-guard\\data\\processed\\train_v1.parquet",
+    "val": "C:\\Users\\jayku\\OneDrive\\Desktop\\bank-fraud-drift-guard\\data\\processed\\val_v1.parquet",
+    "test": "C:\\Users\\jayku\\OneDrive\\Desktop\\bank-fraud-drift-guard\\data\\processed\\test_v1.parquet"
+  }
+}
