@@ -1,0 +1,24 @@
+{
+  "run_id": "c8c9f7d261574bfe8590195afc633041",
+  "model_name": "bank_fraud_model",
+  "version": 1,
+  "alias": "champion",
+  "val_metrics": {
+    "roc_auc": 0.8886728796461331,
+    "pr_auc": 0.1784032708526003,
+    "recall": 0.6228591401607829,
+    "precision": 0.09251856082238721,
+    "f1": 0.161106590724166,
+    "threshold": 0.5
+  },
+  "risky_metrics": {
+    "roc_auc": 0.885153814414084,
+    "pr_auc": 0.25050754199703623,
+    "recall": 0.7517421602787456,
+    "precision": 0.10848522941546197,
+    "f1": 0.18960782159727563,
+    "threshold": 0.5
+  },
+  "train_rows": 675666,
+  "val_rows": 227491
+}
