@@ -1,17 +1,24 @@
 ﻿.venv/
 __pycache__/
 *.pyc
-.env
+.pytest_cache/
 
-# Data is tracked by DVC, not Git
+# Data (DVC handles raw/processed)
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 
-# MLflow local artifacts
-mlruns/
+# MLflow local state
 mlflow.db
+mlruns/
 mlartifacts/
 
-# Reports and local outputs
+# Local artifacts / pickles
+artifacts/*.pkl
+artifacts/*.zip
+
+# Notebooks old plan
+notebooks/
+
+# Reports html/logs
 reports/drift/*.html
 *.log
