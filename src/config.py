@@ -34,3 +34,12 @@ NUM_COLS = [
 ]
 
 FEATURES = CAT_COLS + NUM_COLS
+
+# Stage 2B trained model directory
+STAGE2B_DIR = ARTIFACTS / "stage2b"
+
+# Local MLflow database
+MLFLOW_URI = "sqlite:///" + (ROOT / "mlflow.db").as_posix()
+
+# Default threshold for API predictions
+DEFAULT_THRESHOLD = 0.50

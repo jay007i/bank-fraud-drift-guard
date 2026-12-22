@@ -22,3 +22,6 @@ notebooks/
 # Reports html/logs
 reports/drift/*.html
 *.log
+
+# API prediction logs
+reports/prediction_logs.jsonl

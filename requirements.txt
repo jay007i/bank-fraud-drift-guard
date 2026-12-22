@@ -190,3 +190,5 @@ wrapt==2.6.0.dev1
 yarl==1.25.1
 zc.lockfile==4.1
 zipp==4.1.2
+lightgbm==4.7.0
+xgboost==3.4.1

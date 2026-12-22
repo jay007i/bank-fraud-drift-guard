@@ -1,7 +1,7 @@
 {
-  "run_id": "c8c9f7d261574bfe8590195afc633041",
+  "run_id": "af1b0308edeb4abab3637f498a9715d9",
   "model_name": "bank_fraud_model",
-  "version": 1,
+  "version": 2,
   "alias": "champion",
   "val_metrics": {
     "roc_auc": 0.8886728796461331,

@@ -1,0 +1,6 @@
+outs:
+- md5: 755d9d2519367c297b16c75580b4ef9f.dir
+  size: 14327023
+  nfiles: 22
+  hash: md5
+  path: stage2b
