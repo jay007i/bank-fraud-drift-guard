@@ -25,3 +25,12 @@ reports/drift/*.html
 
 # API prediction logs
 reports/prediction_logs.jsonl
+
+# Monitoring environment
+.venv-monitor/
+
+# Generated monitoring reports
+reports/drift/
+
+# Generated retraining reports
+reports/retrain/
