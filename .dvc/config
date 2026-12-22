@@ -1,0 +1,5 @@
+[core]
+    remote = baf-s3
+['remote "baf-s3"']
+    url = s3://ai-ml-projects-521124646517-eu-north-1-an/bank-fraud-drift-guard/dvc
+    region = eu-north-1

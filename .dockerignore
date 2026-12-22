@@ -13,3 +13,6 @@ notebooks/
 src/notebooks/
 .pytest_cache/
 .venv-monitor/
+.venv-dvc/
+
+

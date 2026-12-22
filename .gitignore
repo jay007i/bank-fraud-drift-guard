@@ -34,3 +34,6 @@ reports/drift/
 
 # Generated retraining reports
 reports/retrain/
+
+
+.venv-dvc/
