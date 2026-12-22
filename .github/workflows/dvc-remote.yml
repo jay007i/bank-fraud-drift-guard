@@ -1,0 +1,86 @@
+name: DVC - Verify S3 access
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+    container: python:3.15.2-slim
+    timeout-minutes: 15
+
+    steps:
+
+      - name: Show exact OIDC identity
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const token = await core.getIDToken('sts.amazonaws.com');
+
+            const claims = JSON.parse(
+              Buffer.from(token.split('.')[1], 'base64url').toString('utf8')
+            );
+
+            core.info('OIDC subject: ' + claims.sub);
+            core.info('Audience: ' + claims.aud);
+
+            if (!process.env.ROLE_ARN) {
+              core.notice('Discovery only: configure the AWS role before running the S3 checks.');
+            }
+        env:
+          ROLE_ARN: ${{ vars.AWS_DVC_ROLE_ARN }}
+
+      - name: Install Linux dependencies
+        if: vars.AWS_DVC_ROLE_ARN != ''
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git
+
+      - name: Checkout repository
+        if: vars.AWS_DVC_ROLE_ARN != ''
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configure temporary AWS credentials
+        if: vars.AWS_DVC_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DVC_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      - name: Install DVC
+        if: vars.AWS_DVC_ROLE_ARN != ''
+        run: python -m pip install -r requirements-dvc.txt
+
+      - name: Pull approved model artifacts
+        if: vars.AWS_DVC_ROLE_ARN != ''
+        run: |
+          dvc pull artifacts/stage2b.dvc artifacts/releases/v3.dvc
+
+      - name: Verify release checksums
+        if: vars.AWS_DVC_ROLE_ARN != ''
+        run: |
+          python - <<'PY'
+          import json
+          import hashlib
+          from pathlib import Path
+
+          bundle = Path("artifacts/releases/v3")
+          manifest = json.loads((bundle / "manifest.json").read_text())
+
+          def digest(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+
+          assert manifest["model_version"] == "3"
+          assert digest(bundle / "model.pkl") == manifest["sha256"]
+          assert digest(Path("artifacts/stage2b/feature_contract.json")) == manifest["feature_contract_sha256"]
+
+          print("Verified approved model version 3 from S3")
+          PY
