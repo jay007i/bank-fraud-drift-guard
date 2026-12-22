@@ -1,0 +1,2 @@
+-r docker/requirements-api.txt
+pytest==9.2.0
