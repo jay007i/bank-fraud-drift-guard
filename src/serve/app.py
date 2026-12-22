@@ -2,14 +2,15 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from threading import Lock
-
+import hashlib
+from pathlib import Path
 import json
 import os
 import joblib
 import mlflow
 import mlflow.sklearn
 import pandas as pd
-
+from src.config import ARTIFACTS
 from fastapi import FastAPI
 from mlflow.tracking import MlflowClient
 from pydantic import ConfigDict, FiniteFloat, create_model
@@ -70,11 +71,47 @@ async def lifespan(app: FastAPI):
 
     elif source == "pickle":
 
-        version = "stage2b-local"
+        bundle = Path(os.getenv(
+            "MODEL_BUNDLE_DIR",
+            str(ARTIFACTS / "deploy")
+        ))
 
-        model = joblib.load(
-            STAGE2B_DIR / "champion_best.pkl"
+        manifest = json.loads(
+            (bundle / "manifest.json").read_text()
         )
+
+        model_path = bundle / "model.pkl"
+
+        contract_path = (
+            STAGE2B_DIR / "feature_contract.json"
+        )
+
+        if manifest["threshold"] != DEFAULT_THRESHOLD:
+            raise ValueError(
+                "Deployment threshold mismatch"
+            )
+
+        if (
+            hashlib.sha256(
+                model_path.read_bytes()
+            ).hexdigest() != manifest["sha256"]
+        ):
+            raise ValueError(
+                "Deployment model checksum mismatch"
+            )
+
+        if (
+            hashlib.sha256(
+                contract_path.read_bytes()
+            ).hexdigest() != manifest["feature_contract_sha256"]
+        ):
+            raise ValueError(
+                "Deployment feature contract mismatch"
+            )
+
+        version = manifest["model_version"]
+
+        model = joblib.load(model_path)
 
     else:
         raise ValueError(

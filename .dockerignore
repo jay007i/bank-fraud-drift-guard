@@ -12,3 +12,4 @@ reports/
 notebooks/
 src/notebooks/
 .pytest_cache/
+.venv-monitor/

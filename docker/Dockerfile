@@ -19,8 +19,10 @@ RUN pip install --no-cache-dir -r requirements-api.txt
 # Copy project source code
 COPY src/ ./src/
 
-# Copy champion model
-COPY artifacts/stage2b/champion_best.pkl ./artifacts/stage2b/
+# Copy an approved model version
+ARG MODEL_VERSION
+
+COPY artifacts/releases/v${MODEL_VERSION}/ ./artifacts/deploy/
 
 # Copy expected model input columns
 COPY artifacts/stage2b/feature_contract.json ./artifacts/stage2b/
