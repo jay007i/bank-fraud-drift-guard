@@ -1,0 +1,28 @@
+{
+    "schemaVersion": "2.2",
+    "description": "Deploy an approved Bank Fraud ECR image",
+    "parameters": {
+        "ImageDigest": {
+            "type": "String",
+            "interpolationType": "ENV_VAR",
+            "allowedPattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "ModelVersion": {
+            "type": "String",
+            "interpolationType": "ENV_VAR",
+            "allowedPattern": "^[1-9][0-9]*$"
+        }
+    },
+    "mainSteps": [
+        {
+            "action": "aws:runShellScript",
+            "name": "DeployApprovedImage",
+            "inputs": {
+                "timeoutSeconds": "900",
+                "runCommand": [
+                    "/usr/local/sbin/baf-deploy \"$SSM_ImageDigest\" \"$SSM_ModelVersion\""
+                ]
+            }
+        }
+    ]
+}
