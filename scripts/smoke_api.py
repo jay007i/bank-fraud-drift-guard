@@ -65,7 +65,7 @@ def main():
             health = get_json(url + "/health")
             break
 
-        except (URLError, TimeoutError):
+        except (URLError, TimeoutError, ConnectionError) as error:
 
             if attempt == 59:
                 raise RuntimeError(
