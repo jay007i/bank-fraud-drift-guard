@@ -1,242 +1,125 @@
 # Bank Fraud Drift Guard
 
-An end-to-end MLOps project for bank account fraud detection,
-data drift monitoring, controlled model retraining, and
-automated cloud deployment.
+**End-to-end MLOps for bank account fraud detection, data drift monitoring, controlled retraining and AWS cloud deployment.**
 
-The system detects potentially fraudulent bank account
-applications and monitors changes in incoming data. When drift
-is detected, it can train and evaluate a candidate model without
-automatically replacing the existing champion.
+[Live Streamlit demo](https://jay-bank-fraud.duckdns.org/) · [Source code](https://github.com/jay007i/bank-fraud-drift-guard) · [Training notebook](src/notebooks/02_stage2b_bakeoff.ipynb) · [Final evaluation](reports/final_test_v3.json)
 
-## Project Highlights
+Built by **Jay Kumbhani**.
 
-- Fraud classification using LightGBM.
-- Comparison of five machine learning algorithms.
-- Time-based data splitting and cross-validation.
-- Hyperparameter tuning for imbalanced classification.
-- MLflow experiment tracking and model registry.
-- DVC dataset and model artifact versioning with AWS S3.
-- FastAPI prediction service with strict input validation.
-- Docker-based model serving.
-- Population Stability Index (PSI) and Evidently drift monitoring.
-- Drift-triggered continuous training with duplicate protection.
-- Champion-candidate evaluation and promotion gates.
-- GitHub Actions CI/CD with automated API smoke tests.
-- AWS deployment using ECR, EC2 and Systems Manager.
-- Streamlit dashboard for predictions and monitoring.
+## Live demo
 
-## Final Model Results
+**https://jay-bank-fraud.duckdns.org/**
 
-The approved champion is LightGBM, registered as model
-version 3 in the original MLflow registry.
+Open the deployed Streamlit dashboard to explore fraud predictions, feature drift, and champion-versus-candidate model results. The dashboard sends prediction requests to the FastAPI model service running on AWS EC2.
 
-The final evaluation was performed on 96,843 held-out records
-from month 7 using a fixed decision threshold of 0.50.
+Use the supplied example inputs or synthetic values only. This is an educational portfolio project, not a real banking service. The monitoring and retraining views display saved reports, rather than a live bank data feed. Availability depends on the EC2 instance and its public hostname.
 
-| Metric | Result |
+## Problem and solution
+
+A fraud detection model can become less reliable when customer behavior or input distributions change. This project goes beyond training a classifier: it monitors input drift, evaluates retrained models, protects the existing model from unsafe replacement, and deploys approved versions through an automated CI/CD pipeline.
+
+- Compare five machine learning models using chronological cross-validation and hyperparameter tuning.
+- Track experiments and model versions with MLflow; version datasets and artifacts using DVC and AWS S3.
+- Serve a 29-feature LightGBM model through FastAPI and Docker.
+- Detect feature drift with Population Stability Index (PSI) and optional Evidently reports.
+- Retrain candidates when drift is detected; reject candidates that fail the promotion gate.
+- Build, test, publish and deploy approved model releases with GitHub Actions, ECR and AWS Systems Manager.
+- Provide a public HTTPS Streamlit interface for predictions and evaluation reports.
+
+## Final model performance
+
+The approved champion is **LightGBM, version 3** in the original MLflow registry. Evaluation used the reserved month-7 test set of **96,843 applications**, including 1,428 fraudulent applications (1.47%). The decision threshold was fixed at 0.50.
+
+| Metric | Held-out test result |
 |---|---:|
-| ROC-AUC | 0.8963 |
-| Average Precision | 0.2176 |
-| Recall | 74.79% |
+| ROC-AUC | **0.8963** |
+| Average precision (AP) | **0.2176** |
+| Recall | **74.79%** |
 | Precision | 8.18% |
-| F1 Score | 0.1475 |
-| Risky Group Recall | 86.07% |
-| False Positive Rate | 12.57% |
+| F1 score | 0.1475 |
+| Risky-group recall | 86.07% |
+| False-positive rate | 12.57% |
 
-### Confusion Matrix
-
-| Actual / Predicted | Not flagged | Flagged |
+| Actual / predicted | Not flagged | Flagged |
 |---|---:|---:|
 | Genuine | 83,426 | 11,989 |
 | Fraudulent | 360 | 1,068 |
 
-The model detected 1,068 of the 1,428 fraudulent applications
-in the final test dataset.
+The model caught **1,068 of 1,428 fraud cases** on this synthetic test set. Low precision means that many genuine applications were also flagged; the score should support human review, not automatically reject applications.
 
-The dataset is highly imbalanced, with a test fraud rate of
-approximately 1.47%. Recall and average precision are therefore
-important evaluation metrics.
-
-The relatively low precision remains a limitation: many genuine
-applications are flagged. Predictions should support human
-review rather than automatically reject bank applications.
-
-## System Architecture
+## System architecture
 
 ```mermaid
 flowchart TD
-    A[BAF Dataset] --> B[Data Validation and Temporal Split]
-    B --> C[Model Training and Tuning]
-    C --> D[MLflow Tracking and Registry]
-    D --> E[Approved Champion Release]
-
-    S3[AWS S3] <-->|DVC versioning| A
-    E --> S3
-
-    E --> F[GitHub Actions CI/CD]
-    F --> G[Docker Build and API Smoke Test]
-    G --> H[GitHub Container Registry]
-    G --> I[AWS ECR]
-    I --> J[AWS Systems Manager Deployment]
-    J --> K[EC2 - FastAPI Docker Container]
-
-    L[Local Streamlit Dashboard] <-->|SSH Tunnel and API| K
-
-    B --> M[PSI Drift Monitoring]
-    M --> N{Drift Detected?}
-    N -->|No| O[Keep Current Champion]
-    N -->|Yes| P[Train Candidate]
-    P --> Q{Promotion Gate}
-    Q -->|Fail| O
-    Q -->|Pass| R[Manual Promotion and Export]
-    R --> E
+    A["BAF Base and Variant I"] --> B["Data validation and temporal split"]
+    B --> C["Model training, CV and tuning"]
+    C --> D["MLflow registry"]
+    D --> E["Approved champion release"]
+    A <-->|"DVC versioning"| S["Private AWS S3"]
+    E --> S
+    S --> F["GitHub Actions: tests, artifact verification"]
+    F --> G["Docker build and API smoke tests"]
+    G --> H["GHCR"]
+    G --> I["AWS ECR"]
+    I --> J["AWS SSM deployment"]
+    J --> K["EC2: FastAPI Docker container"]
+    U["Public HTTPS visitor"] --> R["EC2: Caddy reverse proxy"]
+    R --> L["EC2: Streamlit dashboard"]
+    L -->|"Internal API requests"| K
+    B --> M["PSI drift monitoring"]
+    M --> N{"Significant drift?"}
+    N -->|No| O["Retain champion"]
+    N -->|Yes| P["Train candidate"]
+    P --> Q{"Promotion gate passed?"}
+    Q -->|No| O
+    Q -->|Yes| T["Manual approval and export"]
+    T --> E
 ```
 
-## Technology Stack
+The FastAPI service and Streamlit server listen on loopback inside EC2. Caddy exposes the HTTPS dashboard; the underlying API and MLflow registry are not directly public. Backend deployment is automated, while the hosted dashboard is configured separately.
 
-| Category | Technologies |
-|---|---|
-| Programming | Python |
-| Machine Learning | scikit-learn, LightGBM, XGBoost |
-| Data Processing | pandas, NumPy, PyArrow |
-| Experiment Tracking | MLflow |
-| Data Versioning | Git, DVC, AWS S3 |
-| API | FastAPI, Uvicorn, Pydantic |
-| Monitoring | PSI, Evidently |
-| Containerization | Docker |
-| Automation | GitHub Actions, Windows Task Scheduler |
-| Cloud | AWS EC2, ECR, IAM, Systems Manager |
-| Dashboard | Streamlit |
-| Testing | pytest |
+## Dataset and model development
 
-## Dataset
+The [Bank Account Fraud (BAF) Dataset Suite](https://github.com/feedzai/bank-account-fraud) from Feedzai Research is a synthetic benchmark for bank account opening fraud.
 
-This project uses the Bank Account Fraud (BAF) Dataset Suite
-published by Feedzai Research.
+- **Base.csv:** model development and chronological evaluation.
+- **Variant_I.csv:** distribution-shift and retraining experiments.
+- **29 model inputs:** defined in the feature contract; the fraud label is the target.
 
-Dataset repository:
-https://github.com/feedzai/bank-account-fraud
-
-BAF is a synthetic dataset suite derived from anonymized
-bank account opening fraud data.
-
-The project uses:
-
-- Base.csv for model development and temporal evaluation.
-- Variant_I.csv for distribution-shift experiments.
-
-### Temporal Data Split
-
-| Split | Months | Records |
+| Base split | Months | Rows |
 |---|---|---:|
-| Training | 0–4 | 675,666 |
-| Validation | 5–6 | 227,491 |
-| Final Test | 7 | 96,843 |
-| Total | 0–7 | 1,000,000 |
+| Training | 0-4 | 675,666 |
+| Validation | 5-6 | 227,491 |
+| Final test | 7 | 96,843 |
+| **Total** | **0-7** | **1,000,000** |
 
-Temporal splitting reduces the risk of training on future
-information.
+The chronological split keeps future observations out of initial training and tuning. The final month is reserved for final evaluation.
 
-Month 7 was reserved for final evaluation rather than
-hyperparameter tuning.
+### Model comparison
 
-The final model uses 29 input features. The feature contract
-defines the expected numerical and categorical inputs.
-
-## Model Development
-
-The Stage 2B model comparison evaluates five algorithms using
-time-aware cross-validation and hyperparameter tuning.
-
-The available notebook supports optional GPU acceleration for
-compatible boosting libraries. The reported FAST-mode comparison
-below was completed using CPU execution.
-
-Tuning used a smaller training sample, followed by fitting the
-selected configurations on the full training split.
-
-### Model Comparison
+The training notebook compares five classifiers using time-aware cross-validation. FAST mode uses 100,000 training rows for tuning, then refits on the complete training split. The reported comparison was run on CPU; the notebook also supports optional GPU acceleration for compatible boosting libraries on Kaggle.
 
 | Model | Validation AP | Validation ROC-AUC | Recall at 0.50 |
 |---|---:|---:|---:|
-| LightGBM | **0.1839** | **0.8936** | 76.06% |
+| **LightGBM** | **0.1839** | **0.8936** | 76.06% |
 | Histogram Gradient Boosting | 0.1832 | 0.8928 | 76.97% |
 | XGBoost | 0.1820 | 0.8934 | 76.86% |
 | Logistic Regression | 0.1536 | 0.8820 | 73.33% |
 | Random Forest | 0.1324 | 0.8756 | 45.99% |
 
-LightGBM was selected as the champion based on its validation
-average precision and overall performance.
+LightGBM was selected primarily for its validation average precision. Histogram Gradient Boosting was retained as a challenger. Average precision is especially useful for this imbalanced classification problem; it is not the same as trapezoidal PR-AUC.
 
-Histogram Gradient Boosting was retained as a challenger.
+## Drift monitoring
 
-## MLflow Experiment Tracking
+PSI compares feature distributions between reference and current data. The project uses these thresholds:
 
-MLflow records:
-
-- Model parameters.
-- Cross-validation and evaluation metrics.
-- Model artifacts.
-- Training runs.
-- Registered model versions.
-- Champion and challenger aliases.
-- Candidate promotion results.
-
-The original project uses a persistent local SQLite-backed
-MLflow registry.
-
-Approved model artifacts are exported into versioned release
-directories with SHA256 checksums.
-
-## FastAPI Prediction Service
-
-The API exposes the following endpoints:
-
-| Endpoint | Method | Purpose |
-|---|---|---|
-| /health | GET | Model version and service readiness |
-| /predict | POST | Fraud risk prediction |
-| /docs | GET | Interactive Swagger documentation |
-
-The prediction API validates all 29 required input features.
-
-Example health response:
-
-```json
-{
-  "status": "ready",
-  "model_version": "3",
-  "source": "pickle",
-  "feature_count": 29
-}
-```
-
-The prediction response contains:
-
-- Fraud risk score.
-- Binary classification at the configured threshold.
-- Decision threshold.
-- Model version.
-
-Prediction logs are saved for monitoring. The deployed Docker
-container uses a persistent reports volume.
-
-## Drift Monitoring
-
-The project uses Population Stability Index (PSI) to measure
-changes in feature distributions.
-
-| PSI Range | Status |
+| PSI | Status |
 |---|---|
 | Below 0.10 | Stable |
 | 0.10 to below 0.25 | Watch |
-| 0.25 or above | Drift |
+| 0.25 or higher | Drift |
 
-### Observed Drift Results
-
-Comparing the training period with Variant I produced
-significant drift in four features.
+Comparing Base training months 0-4 with Variant I months 5-6 detected four drifted features, using 20,000 rows from each dataset.
 
 | Feature | PSI | Status |
 |---|---:|---|
@@ -245,231 +128,127 @@ significant drift in four features.
 | velocity_6h | 0.6099 | Drift |
 | zip_count_4w | 0.2581 | Drift |
 
-A separate time-matched comparison between Base and Variant I
-for months 5–6 produced a maximum PSI of approximately 0.0446.
+The month-matched Base versus Variant I comparison (months 5-6) had a maximum PSI of **0.0446**, classified as stable. This suggests that time-related distribution changes contributed substantially to the observed drift. PSI alone does not prove that predictive performance has declined.
 
-This comparison helps distinguish temporal changes from
-differences between dataset variants.
+## Continuous training and promotion gate
 
-PSI detects distribution changes. It does not independently
-prove that model accuracy has decreased.
+The CT pipeline generates drift reports, checks whether retraining is needed, fingerprints data with SHA-256 to avoid duplicate training, trains a candidate on labeled data, and evaluates it against the existing champion. Candidate metrics and model versions are recorded in MLflow.
 
-## Continuous Training and Model Protection
+The latest retraining run used **794,988 training rows**, with separate month-6 Base and Variant I evaluation sets.
 
-When significant drift is detected, the CT pipeline:
-
-1. Generates a current drift report.
-2. Checks whether retraining is required.
-3. Calculates a dataset fingerprint.
-4. Skips the last processed dataset if unchanged.
-5. Trains a fresh candidate using available labeled data.
-6. Evaluates both the champion and candidate.
-7. Registers the candidate and logs metrics in MLflow.
-8. Applies the promotion gate.
-
-Model promotion is deliberately kept manual after the
-candidate passes all evaluation conditions.
-
-### Retraining Experiment
-
-The candidate was trained using 794,988 records from the
-original training period and an additional Variant I batch.
-
-Both models were evaluated using the month 6 holdouts.
-
-| Variant I Metric | Champion v3 | Candidate v6 |
+| Metric | Champion v3 | Candidate v6 |
 |---|---:|---:|
-| Average Precision | 0.1577 | 0.1634 |
-| ROC-AUC | 0.8792 | 0.8819 |
-| Recall | 71.17% | 78.00% |
-| Precision | 6.50% | 5.58% |
+| Variant I AP | 0.1577 | 0.1634 |
+| Variant I ROC-AUC | 0.8792 | 0.8819 |
+| Variant I recall | 71.17% | 78.00% |
+| Variant I precision | 6.50% | 5.58% |
+| Base AP | 0.1794 | 0.1788 |
+| Base recall | 77.72% | 82.83% |
+| Base precision | 6.39% | 5.49% |
 
-**Promotion result: Rejected**
+**Result: candidate v6 was rejected. Champion v3 remains approved.** Although the candidate improved recall and Variant I AP, it failed precision-retention checks on both evaluation sets.
 
-Although the candidate improved recall and average precision
-on Variant I, it failed the precision retention checks on both
-Base and Variant I.
+The promotion policy requires all gate conditions to pass before manual approval and export. The Windows Task Scheduler runs CT locally when the host is available; it is not an always-on cloud training service. A newly registered model is never deployed merely because its version number is higher.
 
-The existing champion was retained.
+## CI/CD and AWS deployment
 
-The local CT scheduler runs through Windows Task Scheduler.
-It requires the host computer to be available and uses
-predefined labeled dataset batches rather than a live bank feed.
+1. GitHub Actions runs Python unit tests (11 passing in the verified project run).
+2. OIDC provides temporary AWS credentials; DVC restores the private S3 model artifacts.
+3. Release checksums are verified, and a Docker image is built for the approved version.
+4. API smoke tests verify readiness, model version, a valid prediction and invalid-input rejection.
+5. The tested image is published to GHCR and AWS ECR.
+6. AWS Systems Manager deploys the exact ECR image digest to EC2.
+7. The deployment script checks readiness and preserves the previous container for rollback if deployment health checks fail.
 
-## CI/CD Pipeline
+The workflow explicitly selects model v3. IAM roles provide restricted cloud access without storing permanent AWS access keys in GitHub Actions. The public Streamlit dashboard is served through Caddy over HTTPS using the DuckDNS hostname.
 
-GitHub Actions automates:
+## Technology stack
 
-1. Python dependency installation and unit tests.
-2. Temporary AWS authentication through OIDC.
-3. Approved artifact retrieval from DVC and AWS S3.
-4. Docker image building.
-5. API health, prediction and invalid-input smoke tests.
-6. Publishing the tested image to GHCR and AWS ECR.
-7. Deployment to EC2 using AWS Systems Manager.
-8. Post-deployment health and model-version verification.
+| Area | Tools |
+|---|---|
+| Programming and data | Python, pandas, NumPy, PyArrow |
+| Machine learning | LightGBM, scikit-learn, XGBoost |
+| Experiment tracking | MLflow |
+| Version control | Git, GitHub, DVC |
+| API and application | FastAPI, Pydantic, Uvicorn, Streamlit |
+| Monitoring and CT | PSI, Evidently, Windows Task Scheduler |
+| Containers and tests | Docker, pytest, API smoke tests |
+| CI/CD | GitHub Actions, GHCR |
+| Cloud | AWS S3, IAM, OIDC, ECR, EC2, Systems Manager |
+| Public web serving | Caddy, HTTPS, DuckDNS |
 
-The EC2 deployment script preserves the previous container
-and implements rollback logic if the new container fails its
-health check.
+## Repository guide
 
-The deployed model version is explicitly selected in the
-CD workflow. A newly registered candidate is not deployed
-automatically.
+| Path | Purpose |
+|---|---|
+| `src/config.py` | Shared project paths and configuration |
+| `src/data/` | Load, validate and split data |
+| `src/notebooks/02_stage2b_bakeoff.ipynb` | Five-model training, CV, tuning and artifact export |
+| `src/train/` | Baseline training and Stage 2B model registration |
+| `src/serve/app.py` | FastAPI prediction and health endpoints |
+| `src/monitor/psi.py` | Numerical and categorical PSI calculations |
+| `src/monitor/drift_report.py` | Drift comparisons and report generation |
+| `src/retrain/train_candidate.py` | Candidate training and MLflow registration |
+| `src/retrain/evaluate.py` | Model comparison and promotion criteria |
+| `src/retrain/run_ct.py` | CT orchestration and duplicate protection |
+| `src/retrain/model_release.py` | Registry aliases, release export and rollback |
+| `dashboard/app.py` | Streamlit prediction and report views |
+| `docker/Dockerfile` | Versioned model-service container |
+| `.github/workflows/` | CI, CD and DVC remote verification |
+| `scripts/` | Smoke tests, evaluation, CT scheduling and EC2 deployment |
+| `tests/` | Python unit tests |
+| `artifacts/`, `data/` | DVC-tracked models and datasets |
+| `reports/final_test_v3.json` | Recorded final held-out model evaluation |
 
-GitHub Actions uses restricted IAM roles instead of storing
-permanent AWS access keys or an SSH private key.
+## Run locally
 
-## Streamlit Dashboard
+These commands are for Windows PowerShell. Use Python 3.15.2 for the core API and test environment as configured by this project. The monitoring and dashboard may need their own compatible Python environments (the project used Python 3.14 for monitoring).
 
-The dashboard provides three main views:
-
-### Fraud Prediction
-
-- Editable synthetic model inputs.
-- Fraud risk score and classification.
-- Model version and API health.
-- Local or AWS API connection.
-
-### Drift Monitoring
-
-- PSI feature comparisons.
-- Drift status and affected features.
-- Different monitoring data sources.
-
-### Model Retraining
-
-- Champion and candidate comparison.
-- Evaluation metrics.
-- Promotion gate decision and failed checks.
-
-The dashboard runs locally and can communicate with the
-EC2-hosted API through an SSH tunnel.
-
-Monitoring and retraining views display saved local reports,
-not a live cloud monitoring stream.
-
-## Project Structure
-
-```text
-bank-fraud-drift-guard/
-├── .github/workflows/
-│   ├── ci.yml
-│   ├── cd.yml
-│   └── dvc-remote.yml
-├── artifacts/
-│   ├── stage2b.dvc
-│   └── releases/
-│       └── v3.dvc
-├── data/
-│   ├── raw/
-│   └── processed/
-├── dashboard/
-│   ├── app.py
-│   ├── requirements.txt
-│   └── requirements-lock.txt
-├── docker/
-│   ├── Dockerfile
-│   └── requirements-api.txt
-├── reports/
-│   └── final_test_v3.json
-├── scripts/
-│   ├── smoke_api.py
-│   ├── final_evaluate.py
-│   ├── run_ct_scheduled.cmd
-│   ├── deploy_ec2.sh
-│   └── bankfraud-deploy-document.json
-├── src/
-│   ├── config.py
-│   ├── data/
-│   ├── notebooks/
-│   ├── train/
-│   ├── monitor/
-│   ├── retrain/
-│   └── serve/
-├── tests/
-├── requirements.txt
-├── requirements-ci.txt
-├── requirements-dvc.txt
-├── Makefile
-└── README.md
-```
-
-Large data files and trained model artifacts are managed
-through DVC rather than ordinary Git commits.
-
-Generated monitoring reports and MLflow database files
-remain local.
-
-## Local Setup
-
-These instructions use Windows PowerShell. The core project
-was developed with Python 3.15.2, with separate Python
-environments for monitoring and the dashboard.
-
-### 1. Clone Repository
+### 1. Clone and install
 
 ```powershell
 git clone https://github.com/jay007i/bank-fraud-drift-guard.git
 cd bank-fraud-drift-guard
-```
-
-### 2. Install Dependencies
-
-```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-ci.txt
 ```
 
-Install the full requirements.txt when reproducing model
-development and training.
+For training, install the appropriate dependencies from `requirements.txt` and the notebook.
 
-### 3. Restore DVC Artifacts
+### 2. Restore approved artifacts
 
-Create a separate DVC environment:
+The S3 DVC remote is private. The following requires authorized AWS access and the configured remote. External users can instead reproduce model development from the original BAF dataset and training notebook; a fresh MLflow registry may use different version numbers.
 
 ```powershell
 python -m venv .venv-dvc
 .\.venv-dvc\Scripts\python.exe -m pip install -r requirements-dvc.txt
-```
-
-With authorized AWS access to the configured private DVC remote:
-
-```powershell
 .\.venv-dvc\Scripts\dvc.exe pull artifacts/stage2b.dvc artifacts/releases/v3.dvc
 ```
 
-The original S3 remote is private. External users must obtain
-authorized artifact access or reproduce the models from the
-original BAF dataset using the training notebook.
+Always load model artifacts only from trusted sources.
 
-### 4. Start the Approved Model API
+### 3. Start FastAPI
 
 ```powershell
 $env:MODEL_SOURCE = "pickle"
 $env:MODEL_BUNDLE_DIR = (Resolve-Path "artifacts/releases/v3").Path
-
 .\.venv\Scripts\python.exe -m uvicorn src.serve.app:app --host 127.0.0.1 --port 8000
 ```
 
-Swagger UI:
-http://127.0.0.1:8000/docs
+- Health: http://127.0.0.1:8000/health
+- Swagger: http://127.0.0.1:8000/docs
+- Prediction: `POST /predict` validates the 29 required input features and returns the fraud score, classification, threshold and model version.
 
-Health endpoint:
-http://127.0.0.1:8000/health
-
-### 5. Test the API
-
-In another terminal:
+In a second terminal:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/smoke_api.py --version 3
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-### 6. Start Streamlit
+### 4. Start Streamlit
 
-Create a compatible Python environment for the dashboard
-and install its locked dependencies.
+Create a separate environment with a Python version compatible with the dashboard lockfile.
 
 ```powershell
 python -m venv .venv-ui
@@ -477,105 +256,58 @@ python -m venv .venv-ui
 .\.venv-ui\Scripts\python.exe -m streamlit run dashboard/app.py --server.address 127.0.0.1
 ```
 
-Dashboard:
-http://127.0.0.1:8501
+Open http://127.0.0.1:8501 and choose **Local FastAPI**. The alternative AWS connection uses a separately configured SSH tunnel. The hosted dashboard uses the internal cloud API directly (`BAF_HOSTED=1`).
 
-Select Local FastAPI in the sidebar for local prediction.
+### 5. Development and monitoring commands
 
-## Project Commands
+Run from the repository root in the appropriate environment, with the required datasets, dependencies and MLflow registry available.
 
-Run the following commands from the project root using the
-appropriate configured environment.
+```powershell
+python -m src.data.prepare
+python -m src.train.train_champion
+python -m src.train.register_stage2b
+python -m src.monitor.drift_report --source variant
+python -m src.monitor.drift_report --source variant_matched
+python -m src.retrain.run_ct --dry-run
+python -m src.retrain.model_release status
+python -m scripts.final_evaluate
+```
 
-| Command | Purpose |
-|---|---|
-| python -m src.data.prepare | Validate and split the original dataset |
-| python -m src.train.train_champion | Train the Stage 2A baseline |
-| python -m src.train.register_stage2b | Register completed Stage 2B models |
-| python -m src.monitor.drift_report --source variant | Generate drift report |
-| python -m src.retrain.run_ct --dry-run | Check retraining conditions |
-| python -m src.retrain.run_ct | Execute continuous training |
-| python -m src.retrain.model_release status | Check MLflow aliases |
-| python -m src.retrain.model_release export | Export the current champion |
-| python -m scripts.final_evaluate | Evaluate the reserved test dataset |
-| python -m pytest -q | Run unit tests |
-
-Training, monitoring and retraining require the relevant DVC
-datasets. Registry-dependent commands also require an
-initialized local MLflow registry and its model artifacts.
-
-Model version numbers may differ in a new MLflow registry.
-
-## Testing
-
-The project includes 11 Python unit tests covering configuration,
-data preparation, monitoring and model release logic.
-
-Additional integration checks verify:
-
-- API readiness.
-- Correct model version.
-- Valid fraud prediction.
-- Invalid request rejection.
-- Artifact checksums.
-- Docker container startup.
-- Cloud service health.
-
-## Challenges and Solutions
+## Engineering challenges solved
 
 | Challenge | Solution |
 |---|---|
-| Imbalanced fraud data | Average precision, recall and precision-based evaluation |
-| Slow model tuning | Reduced tuning sample and efficient boosting models |
-| Notebook session resets | Checkpoint and resume-based training workflow |
-| Temporal leakage | Chronological training, validation and test splits |
-| Candidate precision degradation | Promotion gate retaining the existing champion |
-| Duplicate retraining | SHA256 dataset fingerprint |
-| API startup connection resets | Retrying smoke tests during startup |
-| AWS OIDC authorization errors | Exact repository and branch trust conditions |
-| GHCR publishing permissions | Repository-specific package access |
-| EC2 SSH timeouts | Network troubleshooting and IP-restricted security rules |
-| Windows PEM permissions | Restricting private key file access |
-| Deployment failure risk | Health verification and previous-container rollback logic |
+| Imbalanced fraud data | AP, recall and precision evaluation instead of accuracy alone |
+| Slow training and Kaggle session resets | Reduced tuning sample and resumable checkpoints |
+| Future data leakage | Chronological splits and reserved final test |
+| Candidate precision degradation | Promotion gate retained the approved champion |
+| Repeated retraining on the same dataset | Dataset fingerprint and CT state |
+| API startup connection resets | Smoke-test retries |
+| AWS authentication and image permissions | Exact OIDC trust conditions and scoped registry permissions |
+| SSH timeouts and Windows key permissions | Network troubleshooting and restricted PEM access |
+| Deployment risk | Versioned image digests, readiness checks and rollback logic |
 
-## Limitations and Future Improvements
+## Limitations and next improvements
 
-- The project uses synthetic data rather than a live banking
-  system.
-- Precision remains low and false positives require human review.
-- Model scores are not necessarily calibrated probabilities.
-- PSI identifies distribution changes, not confirmed model
-  performance degradation.
-- The local CT scheduler depends on host availability.
-- Cloud prediction logs are not automatically synchronized
-  with the local monitoring pipeline.
-- Deployment uses a single EC2 instance and may experience
-  brief downtime during container replacement.
-- Automatic promotion, centralized MLflow storage, fairness
-  analysis and high-availability serving are future improvements.
-- The API is designed for a restricted-access demonstration,
-  not a publicly exposed production banking endpoint.
+- This is a portfolio implementation evaluated on synthetic data, not production bank traffic.
+- Low precision and uncalibrated scores limit direct decision use; threshold calibration and fairness evaluation are future work.
+- Drift and retraining views show report snapshots. Cloud prediction logs are not automatically synchronized into the local CT pipeline.
+- CT relies on predefined labeled batches, a local scheduler and a local SQLite MLflow registry.
+- Single-instance deployment can experience downtime; an end-to-end failure rollback test, centralized monitoring, and high availability are future work.
+- The public interface is unauthenticated and intended only for educational use. Production use would require access controls, rate limiting, privacy controls, and operational monitoring.
+- EC2 running costs and hostname maintenance affect public availability.
 
-## Dataset Attribution
+## Dataset attribution
 
-Feedzai Research — Bank Account Fraud (BAF) Dataset Suite.
+Feedzai Research, *Bank Account Fraud (BAF) Dataset Suite*, accompanying the paper *Turning the Tables: Biased, Imbalanced, Dynamic Tabular Datasets for ML Evaluation* (NeurIPS 2022).
 
-Paper: Turning the Tables: Biased, Imbalanced, Dynamic Tabular
-Datasets for ML Evaluation (NeurIPS 2022).
+- [Original dataset repository and documentation](https://github.com/feedzai/bank-account-fraud)
+- [Dataset datasheet and license](https://github.com/feedzai/bank-account-fraud/blob/main/documents/datasheet.pdf) (CC BY-NC-ND 4.0 as stated in the datasheet)
 
-https://github.com/feedzai/bank-account-fraud
-
-The dataset datasheet specifies the CC BY-NC-ND 4.0 license.
-Raw datasets and derived dataset artifacts are not publicly
-distributed through this repository.
-
-## Disclaimer
-
-This project is an educational MLOps portfolio demonstration.
-It is not intended for automated real-world banking decisions.
+Raw datasets and derived data artifacts are not publicly distributed through this project. Follow the dataset's terms when reproducing the experiments.
 
 ## Author
 
-Jay Kumbhani
+**Jay Kumbhani** — [GitHub](https://github.com/jay007i)
 
-GitHub: https://github.com/jay007i
+Educational MLOps portfolio project. Not intended for automated real-world banking decisions.

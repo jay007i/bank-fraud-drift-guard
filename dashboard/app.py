@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-
+import os
 import pandas as pd
 import requests
 import streamlit as st
@@ -46,23 +46,32 @@ except (OSError, ValueError) as error:
 # Select API connection
 st.sidebar.header("API Connection")
 
-connection = st.sidebar.radio(
-    "Select API",
-    ["AWS EC2", "Local FastAPI"]
-)
+PUBLIC_DEMO = os.getenv("BAF_HOSTED") == "1"
 
-API_URL = (
-    "http://127.0.0.1:8001"
-    if connection == "AWS EC2"
-    else "http://127.0.0.1:8000"
-)
+if PUBLIC_DEMO:
 
-st.sidebar.code(API_URL)
+    API_URL = "http://127.0.0.1:8000"
 
-st.sidebar.caption(
-    "AWS connection requires the SSH tunnel."
-)
+    st.sidebar.success("AWS Cloud API")
 
+    st.sidebar.caption(
+        "Educational demonstration. Do not enter real customer data."
+    )
+
+else:
+
+    connection = st.sidebar.radio(
+        "Select API",
+        ["AWS EC2", "Local FastAPI"]
+    )
+
+    API_URL = (
+        "http://127.0.0.1:8001"
+        if connection == "AWS EC2"
+        else "http://127.0.0.1:8000"
+    )
+
+    st.sidebar.code(API_URL)
 
 # Dashboard title
 st.title("🛡️ Bank Fraud Drift Guard")
