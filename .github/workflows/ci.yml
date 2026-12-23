@@ -37,3 +37,18 @@ jobs:
 
       - name: Run unit tests
         run: python -m pytest -q
+
+
+  publish:
+
+    needs: test
+
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+
+    uses: ./.github/workflows/cd.yml
+

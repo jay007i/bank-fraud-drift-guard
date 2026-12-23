@@ -1,0 +1,94 @@
+name: CD - Publish approved model image
+
+on:
+  workflow_call:
+
+jobs:
+
+  deliver:
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 25
+
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+
+    env:
+      MODEL_VERSION: "3"
+
+    steps:
+
+      - name: Checkout tested commit
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DVC_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      - name: Pull approved artifacts
+        run: |
+          docker run --rm \
+            -e AWS_ACCESS_KEY_ID \
+            -e AWS_SECRET_ACCESS_KEY \
+            -e AWS_SESSION_TOKEN \
+            -e AWS_REGION \
+            -e AWS_DEFAULT_REGION \
+            -e MODEL_VERSION \
+            -v "$GITHUB_WORKSPACE:/repo" \
+            -w /repo \
+            python:3.15.2-slim sh -ec '
+              apt-get update
+              apt-get install -y --no-install-recommends git
+              git config --global --add safe.directory /repo
+              python -m pip install -r requirements-dvc.txt
+              dvc pull artifacts/stage2b.dvc "artifacts/releases/v${MODEL_VERSION}.dvc"
+            '
+
+      - name: Set image tag
+        run: |
+          echo "IMAGE_URI=ghcr.io/${GITHUB_REPOSITORY,,}:model-v${MODEL_VERSION}-${GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f docker/Dockerfile \
+            --build-arg MODEL_VERSION="$MODEL_VERSION" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE_URI" .
+
+      - name: Start test container
+        run: |
+          docker run -d --name baf-smoke \
+            -p 127.0.0.1:8000:8000 "$IMAGE_URI"
+
+      - name: Test health and prediction
+        run: |
+          python3 scripts/smoke_api.py --version "$MODEL_VERSION"
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs baf-smoke || true
+
+      - name: Stop test container
+        if: always()
+        run: docker rm -f baf-smoke || true
+
+      - name: Sign in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publish tested image
+        run: |
+          docker push "$IMAGE_URI"
+          echo "Published: $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
