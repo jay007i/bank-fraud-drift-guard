@@ -14,5 +14,6 @@ src/notebooks/
 .pytest_cache/
 .venv-monitor/
 .venv-dvc/
+.venv-ui/
 
 

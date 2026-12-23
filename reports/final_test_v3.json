@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-12-23T16:01:29.212160+00:00",
+  "model_version": "3",
+  "test_month": 7,
+  "test_rows": 96843,
+  "threshold": 0.5,
+  "test_sha256": "0072b28f7962fe0b3e6a4051bce1bc18821d87e7d7751be9699bab4224cac535",
+  "model_sha256": "7c48f21e26143d17988b7a88bbf770039c9a4ad680c678e9caf8b653414cb57f",
+  "fraud_rate": 0.014745515938167962,
+  "metrics": {
+    "all": {
+      "rows": 96843,
+      "fraud_count": 1428,
+      "average_precision": 0.21759961614841292,
+      "roc_auc": 0.8962964235109755,
+      "recall": 0.7478991596638656,
+      "precision": 0.08179520563682316
+    },
+    "risky": {
+      "rows": 14804,
+      "fraud_count": 560,
+      "average_precision": 0.29792320055918226,
+      "roc_auc": 0.8781707586151563,
+      "recall": 0.8607142857142858,
+      "precision": 0.09929954676555418
+    }
+  },
+  "f1_score": 0.14746289264756646,
+  "false_positive_rate": 0.12565110307603627,
+  "confusion_matrix": {
+    "true_negative": 83426,
+    "false_positive": 11989,
+    "false_negative": 360,
+    "true_positive": 1068
+  }
+}
